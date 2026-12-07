@@ -1,172 +1,134 @@
-import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import {
-  ArrowRight, BarChart3, BookOpen, Code2, Gamepad2, Infinity as InfinityIcon, Layers, Play, RefreshCw, Rocket, ShieldCheck,
-} from 'lucide-react';
 import { useAuth } from '../context/AuthContext.jsx';
-import { api } from '../lib/api.js';
-import { PROVIDERS, PROVIDER_IDS } from '../../shared/catalog.js';
-import { Logo, Spinner } from '../components/ui.jsx';
-import ModelSelect from '../components/ModelSelect.jsx';
 
-const FEATURES = [
-  { icon: Layers, title: 'Multi-Provider Access', text: 'Connect multiple AI providers in one platform.' },
-  { icon: RefreshCw, title: 'Smart Fallback', text: 'Automatic model switching when limits or errors occur.' },
-  { icon: BarChart3, title: 'Usage Analytics', text: 'Track your API usage and manage your quota.' },
-  { icon: ShieldCheck, title: 'Secure Key Management', text: 'Safely manage and revoke your API keys.' },
-  { icon: Gamepad2, title: 'AI Playground', text: 'Test different models with ease.' },
-];
-
-function MiniPlayground() {
-  const { user, setLoginOpen } = useAuth();
-  const navigate = useNavigate();
-  const [model, setModel] = useState('auto');
-  const [prompt, setPrompt] = useState('');
-  const [result, setResult] = useState(null);
-  const [busy, setBusy] = useState(false);
-  const connected = new Set(user?.providers.filter((p) => p.connected).map((p) => p.provider));
-
-  const run = async () => {
-    if (!user) return setLoginOpen(true);
-    if (!connected.size) return navigate('/profile');
-    if (!prompt.trim()) return;
-    setBusy(true);
-    setResult(null);
-    try {
-      const r = await api('/playground/chat', { method: 'POST', body: { model, prompt, max_tokens: 400 } });
-      setResult({ ok: true, text: r.choices[0].message.content, meta: `${r.provider} · ${r.model} · ${r.omni.latency_ms} ms` });
-    } catch (err) {
-      setResult({ ok: false, text: err.message });
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  return (
-    <div className="panel mini-play">
-      <div className="mini-play-head">
-        <div>
-          <h3>
-            <Code2 size={20} className="accent" /> Try the <span className="accent">AI</span> Playground
-          </h3>
-          <p className="muted small">Test models, compare responses, and explore their capabilities.</p>
-        </div>
-        <ModelSelect value={model} onChange={setModel} connected={user ? connected : null} aria-label="Model" />
-      </div>
-      <div className="mini-play-row">
-        <textarea
-          rows={2}
-          value={prompt}
-          onChange={(e) => setPrompt(e.target.value)}
-          onKeyDown={(e) => e.key === 'Enter' && (e.metaKey || e.ctrlKey) && run()}
-          placeholder={user ? (connected.size ? 'Ask anything…' : 'Connect a provider key on your Profile first') : 'Ask anything… (enter a username to run)'}
-          aria-label="Prompt"
-        />
-        <button className="btn btn-primary" onClick={run} disabled={busy}>
-          {busy ? <Spinner /> : <Play size={16} />} Run
-        </button>
-      </div>
-      {result && (
-        <div className={`mini-result ${result.ok ? '' : 'error'}`}>
-          {result.meta && <div className="mini-meta">{result.meta}</div>}
-          <div className="pre-wrap">{result.text}</div>
-        </div>
-      )}
-    </div>
-  );
-}
+// Each word pops in one after another when the page opens.
+const HEADING = ['Four', 'AI', 'providers.', 'One', 'API', 'key.'];
+const ACCENT_WORD = 'One';
+const WORD_DELAY = 110; // ms between words
 
 export default function Home() {
   const { user, setLoginOpen } = useAuth();
   const navigate = useNavigate();
   const getStarted = () => (user ? navigate('/profile') : setLoginOpen(true));
+  const ctaDelay = 250 + HEADING.length * WORD_DELAY + 150;
 
   return (
-    <div className="home">
-      <section className="hero">
-        <div className="hero-copy">
-          <span className="pill">
-            <span className="dot" /> Unified AI API Gateway
+    <section className="h-hero">
+      <style>{HOME_CSS}</style>
+
+      <h1 className="h-title" aria-label={HEADING.join(' ')}>
+        {HEADING.map((word, i) => (
+          <span
+            key={i}
+            aria-hidden="true"
+            className={`h-word ${word === ACCENT_WORD ? 'h-accent' : ''}`}
+            style={{ animationDelay: `${250 + i * WORD_DELAY}ms` }}
+          >
+            {word}
           </span>
-          <h1 className="hero-title">
-            Omni<span className="accent-grad">API</span>
-          </h1>
-          <p className="hero-tagline">
-            <span className="gold">One API. Multiple AI Models.</span>
-            <br />
-            <span className="accent">Unlimited</span> Possibilities.
-          </p>
-          <p className="hero-desc">
-            Connect OpenAI, Google Gemini, Claude and DeepSeek through a single platform. Manage your keys, switch models, and
-            explore the power of multiple AI models – all in one place.
-          </p>
-          <div className="hero-cta">
-            <button className="btn btn-primary btn-lg" onClick={getStarted}>
-              <Rocket size={18} /> Get Started <ArrowRight size={16} />
-            </button>
-            <Link to="/docs" className="btn btn-ghost btn-lg">
-              <BookOpen size={18} /> View Docs
-            </Link>
-          </div>
-        </div>
-        <div className="jp-vertical" aria-hidden="true">
-          無限の可能性
-        </div>
-      </section>
-
-      <section className="panel providers-strip">
-        <div className="ps-label">
-          Powered by
-          <br />
-          <b>Leading AI Providers</b>
-        </div>
-        <div className="ps-list">
-          {PROVIDER_IDS.map((p) => (
-            <div key={p} className="ps-item">
-              <span className={`ps-icon ps-${p}`}>{PROVIDERS[p].name[0]}</span>
-              <span>{PROVIDERS[p].label}</span>
-            </div>
-          ))}
-        </div>
-        <div className="ps-end">
-          One Endpoint.
-          <br />
-          Multiple Models.
-          <InfinityIcon size={42} className="accent" />
-        </div>
-      </section>
-
-      <section className="features">
-        {FEATURES.map(({ icon: Icon, title, text }) => (
-          <div key={title} className="panel feature">
-            <Icon size={28} className="accent" />
-            <div>
-              <h4>{title}</h4>
-              <p className="muted small">{text}</p>
-            </div>
-          </div>
         ))}
-      </section>
+      </h1>
 
-      <section className="home-bottom">
-        <div className="panel about">
-          <div>
-            <span className="eyebrow">◎ About OmniAPI</span>
-            <h3>Simplify AI Integration</h3>
-            <p className="muted">
-              OmniAPI is a unified AI API management platform that lets developers access multiple AI models through a single API.
-              No complex setup, no multiple endpoints – just one powerful gateway.
-            </p>
-            <Link to="/docs" className="btn btn-sm btn-ghost">
-              Learn More <ArrowRight size={14} />
-            </Link>
-          </div>
-          <div className="about-logo" aria-hidden="true">
-            <Logo size={150} />
-          </div>
-        </div>
-        <MiniPlayground />
-      </section>
-    </div>
+      <div className="h-cta" style={{ animationDelay: `${ctaDelay}ms` }}>
+        <button className="h-btn" onClick={getStarted}>
+          Get started — it's free
+        </button>
+        <Link to="/docs" className="h-link">
+          Read the docs →
+        </Link>
+      </div>
+    </section>
   );
 }
+
+const HOME_CSS = `
+@import url('https://fonts.googleapis.com/css2?family=Lora:ital,wght@1,500&display=swap');
+
+/* Split layout: solid left side for the text, artwork on the right */
+.app.is-home .app-bg {
+  background:
+    linear-gradient(90deg, var(--bg) 0%, var(--bg) 38%, rgba(12, 8, 7, 0.55) 56%, rgba(12, 8, 7, 0) 78%),
+    url('/hero-bg.webp') 85% center / cover no-repeat,
+    var(--bg);
+}
+
+.h-hero {
+  min-height: calc(100vh - 150px);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 3rem 0;
+}
+
+.h-title {
+  font-family: 'Inter', system-ui, sans-serif;
+  font-weight: 700;
+  font-size: clamp(2.2rem, 3.6vw, 3.7rem);
+  text-shadow: 0 2px 18px rgba(0, 0, 0, 0.45);
+  line-height: 1.05;
+  letter-spacing: -0.035em;
+  color: var(--text);
+  white-space: nowrap;
+  margin: 0;
+}
+
+.h-word {
+  display: inline-block;
+  margin-right: 0.24em;
+  animation: h-pop 0.7s cubic-bezier(0.2, 0.9, 0.25, 1.15) backwards;
+}
+.h-word:last-child { margin-right: 0; }
+
+.h-accent {
+  font-family: 'Lora', Georgia, serif;
+  font-style: italic;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+  color: #f07a5c;
+}
+
+.h-cta {
+  display: flex;
+  align-items: center;
+  gap: 1.4rem;
+  margin-top: 2.6rem;
+  animation: h-fade 0.6s ease-out backwards;
+}
+
+.h-btn {
+  background: #e8402f;
+  color: #fff;
+  border: 0;
+  border-radius: 9px;
+  padding: 0.95rem 1.5rem;
+  font: 600 1rem 'Inter', sans-serif;
+  cursor: pointer;
+  transition: background 0.15s, transform 0.15s;
+}
+.h-btn:hover { background: #d23524; transform: translateY(-1px); }
+
+.h-link {
+  color: var(--muted);
+  font-size: 1rem;
+  border-bottom: 1px solid currentColor;
+  padding-bottom: 2px;
+}
+.h-link:hover { color: var(--text); text-decoration: none; }
+
+@keyframes h-pop {
+  from { opacity: 0; transform: translateY(0.5em) scale(0.94); filter: blur(8px); }
+  to   { opacity: 1; transform: none; filter: none; }
+}
+@keyframes h-fade {
+  from { opacity: 0; transform: translateY(10px); }
+}
+
+/* Phones can't fit one line – let it wrap there */
+@media (max-width: 760px) {
+  .app.is-home .app-bg {
+    background: linear-gradient(180deg, rgba(12, 8, 7, 0.35), var(--bg) 70%), url('/hero-bg-mobile.webp') 65% top / cover no-repeat, var(--bg);
+  }
+  .h-title { white-space: normal; }
+  .h-cta { flex-direction: column; align-items: flex-start; gap: 1rem; }
+}
+`;
